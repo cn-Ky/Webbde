@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod audit;
 mod scanner;
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 use tauri::{Emitter, State};
@@ -8,11 +9,11 @@ use tauri::{Emitter, State};
 struct Cancel(Arc<AtomicBool>);
 
 #[tauri::command]
-async fn scan(app: tauri::AppHandle, state: State<'_, Cancel>, url: String, depth: usize) -> Result<scanner::Report, String> {
+async fn scan(app: tauri::AppHandle, state: State<'_, Cancel>, url: String, depth: usize, active: bool, token: String) -> Result<scanner::Report, String> {
     state.0.store(false, Ordering::Relaxed);
     let flag = state.0.clone();
     let p = move |m: String| { let _ = app.emit("progress", m); };
-    scanner::run(url, depth, flag, &p).await
+    scanner::run(url, depth, active, token, flag, &p).await
 }
 
 #[tauri::command]

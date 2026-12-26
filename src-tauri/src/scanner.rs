@@ -28,7 +28,7 @@ pub struct Tech { name: String, version: String, note: String }
 pub struct Tls { issuer: String, subject: String, expires: String, days_left: i64 }
 #[derive(Serialize)]
 pub struct Report {
-    url: String, status: u16, ms: u64, bytes: usize, scores: [u32; 4], total: u32,
+    url: String, status: u16, ms: u64, bytes: usize, scores: [u32; 6], total: u32,
     findings: Vec<Finding>, pages: Vec<PageInfo>, ai_view: AiView, bots: Vec<(String, bool)>,
     headers: Vec<(String, String)>, cookies: Vec<CookieInfo>, tech: Vec<Tech>, trackers: Vec<String>,
     tls: Option<Tls>, dns: Vec<(String, String)>,
@@ -37,12 +37,12 @@ pub struct Report {
 }
 
 // ok: Some(true)=uygun, Some(false)=eksik, None=uyarı
-fn add(v: &mut Vec<Finding>, cat: &'static str, sev: &'static str, ok: Option<bool>, title: &str, detail: impl Into<String>, refs: &str, steps: &[&str]) {
+pub(crate) fn add(v: &mut Vec<Finding>, cat: &'static str, sev: &'static str, ok: Option<bool>, title: &str, detail: impl Into<String>, refs: &str, steps: &[&str]) {
     let status = match ok { Some(true) => "pass", Some(false) => "fail", None => "warn" };
     let steps = if status == "pass" { vec![] } else { steps.iter().map(|s| s.to_string()).collect() };
     v.push(Finding { cat, title: title.into(), status, sev, detail: detail.into(), refs: refs.into(), steps });
 }
-fn sel(s: &str) -> Selector { Selector::parse(s).unwrap() }
+pub(crate) fn sel(s: &str) -> Selector { Selector::parse(s).unwrap() }
 fn hv(h: &HeaderMap, n: &str) -> Option<String> { h.get(n).and_then(|v| v.to_str().ok()).map(|s| s.to_string()) }
 fn clip(s: &str, n: usize) -> String { s.chars().take(n).collect() }
 fn flat(s: &str) -> String { s.split_whitespace().collect::<Vec<_>>().join(" ") }
@@ -105,7 +105,7 @@ fn header_checks(h: &HeaderMap, https: bool, o: &mut Vec<Finding>) -> Vec<Cookie
     let cookies: Vec<CookieInfo> = h.get_all("set-cookie").iter().filter_map(|c| c.to_str().ok()).map(|c| {
         let l = c.to_lowercase();
         let ss = l.split("samesite=").nth(1).map(|x| x.split(';').next().unwrap_or("").trim().to_string()).unwrap_or_default();
-        CookieInfo { name: c.split('=').next().unwrap_or("?").to_string(), secure: l.contains("secure"), httponly: l.contains("httponly"), samesite: ss }
+        CookieInfo { name: c.split('=').next().unwrap_or("?").to_string(), secure: l.split(';').skip(1).any(|a| a.trim() == "secure"), httponly: l.split(';').skip(1).any(|a| a.trim() == "httponly"), samesite: ss }
     }).collect();
     let weak: Vec<String> = cookies.iter().filter(|c| !(c.secure && c.httponly && !c.samesite.is_empty())).map(|c| c.name.clone()).collect();
     add(o, "sec", "high", Some(weak.is_empty()), "Çerez bayrakları", format!("Eksik bayrak: {}", weak.join(", ")), "CWE-614 · CWE-1004", &[
@@ -347,7 +347,7 @@ fn score(f: &[Finding], cat: &str) -> u32 {
 }
 
 // depth: 1 = yalnızca ana sayfa, N = en fazla N sayfa, 0 = bulunabilen tüm sayfalar (SITE_MAX tavanıyla).
-pub async fn run(input: String, depth: usize, cancel: Arc<AtomicBool>, prog: &(dyn Fn(String) + Send + Sync)) -> Result<Report, String> {
+pub async fn run(input: String, depth: usize, active: bool, token: String, cancel: Arc<AtomicBool>, prog: &(dyn Fn(String) + Send + Sync)) -> Result<Report, String> {
     let mut u = input.trim().to_string();
     if !u.contains("://") { u = format!("https://{u}"); }
     let parsed = Url::parse(&u).map_err(|_| "Geçersiz adres. Örnek: ornek.com".to_string())?;
@@ -512,9 +512,13 @@ pub async fn run(input: String, depth: usize, cancel: Arc<AtomicBool>, prog: &(d
         }
     }
 
+    prog("Mobil uyum, tasarım ve backend inceleniyor".into());
+    crate::audit::design(&fin, &body, &mut f).await;
+    crate::audit::backend(&fin, status, &mut f).await;
+    if active { crate::audit::active(&fin, &token, &mut f, prog).await?; }
     prog("Rapor hazırlanıyor".into());
-    let sc = [score(&f, "sec"), score(&f, "legal"), score(&f, "ai"), score(&f, "qual")];
-    let total = (sc[0] * 40 + sc[1] * 25 + sc[2] * 20 + sc[3] * 15) / 100;
+    let sc = [score(&f, "sec"), score(&f, "legal"), score(&f, "ai"), score(&f, "qual"), score(&f, "ux"), score(&f, "back")];
+    let total = (sc[0] * 35 + sc[1] * 15 + sc[2] * 10 + sc[3] * 10 + sc[4] * 15 + sc[5] * 15) / 100;
     let mut headers: Vec<(String, String)> = h.iter().filter(|(k, _)| k.as_str() != "set-cookie").take(40).map(|(k, v)| (k.to_string(), clip(v.to_str().unwrap_or("?"), 200))).collect();
     headers.sort();
     let left = q.iter().filter(|u| !star.iter().any(|r| u.path().starts_with(r.as_str()))).count();

@@ -127,8 +127,9 @@ td.m{font-family:var(--mono);font-size:12px}
       <label><input type="radio" name="d" value="25"><span>Derin: 25 sayfa</span></label>
       <label><input type="radio" name="d" value="0"><span>Tüm site</span></label></div>
     <label class="ok-box"><input type="checkbox" id="perm"> Bu siteyi tarama iznim var (sahibiyim ya da yazılı izin aldım). Çok sayfalı taramada gereklidir.</label>
+    <label class="ok-box"><input type="checkbox" id="act"> <span>Aktif açık testi (yalnızca kendi siteniz). <code id="tok" style="color:var(--navy)"></code> kodunu <b>/.well-known/webbde.txt</b> dosyasına koyun; localhost için gerekmez.</span></label>
     <div id="err" role="alert"></div>
-    <p class="note">Webbde pasif çalışır: siteye normal bir ziyaretçi gibi birkaç istek yapar, saldırı verisi göndermez. Yalnızca sahibi olduğunuz ya da izin aldığınız siteleri tarayın. Sonuçlar hukuki görüş değildir. <button class="lnk" id="chk" type="button">Güncellemeleri denetle</button></p>
+    <p class="note">Aktif test kapalıyken Webbde saldırı verisi göndermez; açıkken yalnızca zararsız, veri değiştirmeyen deneme istekleri yollar. Yalnızca sahibi olduğunuz ya da izin aldığınız siteleri tarayın. Sonuçlar hukuki görüş değildir. <button class="lnk" id="chk" type="button">Güncellemeleri denetle</button></p>
   </div>
 </section>
 
@@ -153,22 +154,25 @@ td.m{font-family:var(--mono);font-size:12px}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rich=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
-const CATS=[['sec','Güvenlik','XSS, başlıklar, TLS, DNS'],['legal','Mevzuat','KVKK, çerez, e-ticaret'],['ai','Yapay zekâ','Botlar, yapı, okunabilirlik'],['qual','Kalite','Hız, erişilebilirlik']];
+const CATS=[['sec','Güvenlik','XSS, başlıklar, TLS, DNS'],['legal','Mevzuat','KVKK, çerez, e-ticaret'],['ai','Yapay zekâ','Botlar, yapı, okunabilirlik'],['qual','Kalite','Hız, erişilebilirlik'],['ux','Tasarım','Mobil uyum, arayüz'],['back','Backend','Hatalar, yanıtlar']];
 const ST={pass:'Uygun',warn:'İnceleyin',fail:'Eksik'},SEV={high:'yüksek',med:'orta',low:'düşük'};
 const col=v=>v>=80?'#5be3b3':v>=50?'#f4c95d':'#ff6b8b';
 const grade=v=>v>=90?'A':v>=75?'B':v>=60?'C':v>=40?'D':'F';
 const TABS=[['f','Bulgular'],['a','Yapay zekâ gözüyle'],['p','Sayfalar'],['t','Teknik detay']];
-let R=null,cat='all',tab='f';
+let R=null,cat='all',tab='f',token='';
+try{token=localStorage.getItem('wbt')||''}catch(_){}
+if(!token){token=crypto.randomUUID();try{localStorage.setItem('wbt',token)}catch(_){}}
+$('#tok').textContent=token;
 function show(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id))}
 $('#form').onsubmit=async e=>{
   e.preventDefault();const url=$('#u').value.trim();if(!url)return;
   const depth=+document.querySelector('input[name=d]:checked').value;
-  if(depth!==1&&!$('#perm').checked){$('#err').textContent='Çok sayfalı tarama için site üzerinde izniniz olduğunu onaylayın ya da Hızlı modu seçin.';return}
+  if((depth!==1||$('#act').checked)&&!$('#perm').checked){$('#err').textContent='Çok sayfalı tarama için site üzerinde izniniz olduğunu onaylayın ya da Hızlı modu seçin.';return}
   $('#err').textContent='';$('#bt').textContent=url.replace(/^https?:\/\//,'');$('#steps').innerHTML='';show('busy');
   const log=m=>{const u=$('#steps');u.querySelectorAll('.on').forEach(l=>{l.className='done';l.firstChild.textContent='✓'});
     const li=document.createElement('li');li.className='on';li.innerHTML='<b></b><span></span>';li.lastChild.textContent=m;u.appendChild(li);u.scrollTop=1e6};
   const un=await window.__TAURI__.event.listen('progress',ev=>log(ev.payload));
-  try{R=await window.__TAURI__.core.invoke('scan',{url,depth});cat='all';tab='f';render();show('rep')}
+  try{R=await window.__TAURI__.core.invoke('scan',{url,depth,active:$('#act').checked,token});cat='all';tab='f';render();show('rep')}
   catch(x){show('home');$('#err').textContent=String(x)}finally{un();$('#stop').textContent='Taramayı durdur'}
 };
 $('#stop').onclick=async e=>{e.target.textContent='Durduruluyor…';try{await window.__TAURI__.core.invoke('cancel_scan')}catch(_){}};
@@ -222,7 +226,7 @@ function techPane(){
   <div class="panel"><h4>HTTP yanıt başlıkları</h4>${kv(R.headers)}</div>`;
 }
 function md(){
-  let m=`# Webbde raporu: ${R.url}\nGenel puan: ${R.total}/100 (Güvenlik ${R.scores[0]}, Mevzuat ${R.scores[1]}, Yapay zekâ ${R.scores[2]}, Kalite ${R.scores[3]})\n${R.pages.length} sayfa tarandı${R.cancelled?' (durduruldu, kısmi)':R.left>0?` (${R.left} sayfa taranmadı)`:''}.\n\n`;
+  let m=`# Webbde raporu: ${R.url}\nGenel puan: ${R.total}/100 (Güvenlik ${R.scores[0]}, Mevzuat ${R.scores[1]}, Yapay zekâ ${R.scores[2]}, Kalite ${R.scores[3]}, Tasarım ${R.scores[4]}, Backend ${R.scores[5]})\n${R.pages.length} sayfa tarandı${R.cancelled?' (durduruldu, kısmi)':R.left>0?` (${R.left} sayfa taranmadı)`:''}.\n\n`;
   for(const x of R.findings.filter(x=>x.status!=='pass')){m+=`## ${x.title} (${ST[x.status]}, ${SEV[x.sev]})\n${x.detail}\n`+x.steps.map((s,i)=>`${i+1}. ${s}`).join('\n')+`\nReferans: ${x.refs}\n\n`}
   return m}
 async function cp(btn,txt,label){await navigator.clipboard.writeText(txt);btn.textContent='Kopyalandı';setTimeout(()=>btn.textContent=label,1800)}
