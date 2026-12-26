@@ -4,6 +4,13 @@
 <style>
 :root{--blue:#1f3bff;--navy:#0c1445;--paper:#eceff5;--card:#fff;--line:#d3d9e6;--mut:#5d6788;--ok:#0f8f6b;--warn:#b7791f;--bad:#d4204d;--hi:#f4ef5c;
 --disp:"Bahnschrift","DIN Alternate","Avenir Next Condensed","Arial Narrow",Impact,sans-serif;--body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Consolas,monospace}
+html[data-theme=dark]{--paper:#0b0e1c;--card:#121832;--line:#273058;--mut:#8b94bf;--navy:#eef1ff}
+html[data-theme=dark] body{color:#eef1ff}
+html[data-theme=dark] code{background:#0b0e1c}
+.theme{position:fixed;top:18px;right:20px;z-index:60;border:2px solid currentColor;background:none;color:#fff;font:700 13px var(--disp);padding:7px 14px;cursor:pointer;border-radius:3px}
+#rep .theme{color:var(--navy);border-color:var(--navy)}
+.theme:hover{background:var(--hi);color:var(--navy)!important;border-color:var(--hi)}
+@media print{.theme,.act,aside .brand,.stop,#upd{display:none!important}#rep.on{display:block}aside{position:static;height:auto;background:#fff;color:#000}main{padding:0}.f .how{display:block!important}}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
 body{font:15px/1.55 var(--body);color:var(--navy);background:var(--paper)}
@@ -65,6 +72,10 @@ main{padding:30px 40px 60px;max-width:900px}
 .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px;gap:14px;flex-wrap:wrap}
 .top h3{font:700 30px var(--disp)}
 .top label{font-size:14px;color:var(--mut);display:flex;gap:8px;align-items:center;cursor:pointer}
+.srch{flex:none;width:220px;max-width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--navy);padding:8px 12px;font:14px var(--body);border-radius:3px}
+.srch:focus{outline:none;border-color:var(--blue)}
+.fixcp{all:unset;cursor:pointer;float:right;font:700 12px var(--disp);color:var(--blue);border:1.5px solid var(--blue);padding:3px 10px;border-radius:3px}
+.fixcp:hover{background:var(--blue);color:#fff}
 .f{background:var(--card);border:1px solid var(--line);margin-bottom:10px;border-left:6px solid var(--c)}
 .f.pass{--c:var(--ok)}.f.warn{--c:var(--warn)}.f.fail{--c:var(--bad)}
 .f>button{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:16px;padding:16px 18px;cursor:pointer}
@@ -114,6 +125,7 @@ td.m{font-family:var(--mono);font-size:12px}
 @media(max-width:900px){#rep.on{grid-template-columns:1fr}aside{position:static;height:auto}main{padding:24px 18px}.hero h1{font-size:25vw}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
+<button class="theme" id="theme" type="button" aria-pressed="false">Koyu mod</button>
 
 <section id="home" class="view on">
   <div class="brand"><i></i>Webbde</div><div class="stamp-bg"></div>
@@ -159,7 +171,9 @@ const ST={pass:'Uygun',warn:'İnceleyin',fail:'Eksik'},SEV={high:'yüksek',med:'
 const col=v=>v>=80?'#5be3b3':v>=50?'#f4c95d':'#ff6b8b';
 const grade=v=>v>=90?'A':v>=75?'B':v>=60?'C':v>=40?'D':'F';
 const TABS=[['f','Bulgular'],['a','Yapay zekâ gözüyle'],['p','Sayfalar'],['t','Teknik detay']];
-let R=null,cat='all',tab='f',token='';
+try{const th=localStorage.getItem('wbtheme');if(th==='dark'){document.documentElement.dataset.theme='dark';$('#theme').textContent='Açık mod';$('#theme').setAttribute('aria-pressed','true')}}catch(_){}
+$('#theme').onclick=()=>{const d=document.documentElement,on=d.dataset.theme==='dark';d.dataset.theme=on?'':'dark';$('#theme').textContent=on?'Koyu mod':'Açık mod';$('#theme').setAttribute('aria-pressed',String(!on));try{localStorage.setItem('wbtheme',on?'light':'dark')}catch(_){}};
+let R=null,cat='all',tab='f',token='',q='',lastF=[];
 try{token=localStorage.getItem('wbt')||''}catch(_){}
 if(!token){token=crypto.randomUUID();try{localStorage.setItem('wbt',token)}catch(_){}}
 $('#tok').textContent=token;
@@ -195,15 +209,22 @@ function pane(){
   $('#tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${n}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;pane()});
   $('#pane').innerHTML={f:findings,a:aiPane,p:pagesPane,t:techPane}[tab]();
-  if(tab==='f'){$('#only').onchange=()=>pane();document.querySelectorAll('.f>button').forEach(b=>b.onclick=()=>{const p=b.parentElement;p.classList.toggle('open');b.setAttribute('aria-expanded',p.classList.contains('open'))})}
+  if(tab==='f'){
+    $('#only').onchange=()=>pane();
+    const s=$('#srch');s.oninput=()=>{q=s.value;pane()};s.focus();s.selectionStart=s.selectionEnd=s.value.length;
+    document.querySelectorAll('.f>button').forEach(b=>b.onclick=()=>{const p=b.parentElement;p.classList.toggle('open');b.setAttribute('aria-expanded',p.classList.contains('open'))});
+    document.querySelectorAll('.fixcp').forEach(b=>b.onclick=e=>{e.stopPropagation();const x=lastF[+b.dataset.i];const t=`${x.title}\n`+x.steps.map((s,i)=>`${i+1}. ${s.replace(/`/g,'')}`).join('\n');cp(b,t,'Düzeltmeyi kopyala')});
+  }
 }
 const kv=(rows,h=['','']) =>`<table><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'m':''}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 function findings(){
   const o={fail:0,warn:1,pass:2},sv={high:0,med:1,low:2},only=$('#only')?$('#only').checked:true;
   const n=CATS.find(c=>c[0]===cat);
-  const f=R.findings.filter(x=>(cat==='all'||x.cat===cat)&&(!only||x.status!=='pass')).sort((a,b)=>o[a.status]-o[b.status]||sv[a.sev]-sv[b.sev]);
-  return `<div class="top"><h3>${n?n[1]+' bulguları':'Tüm bulgular'}</h3><label><input type="checkbox" id="only" ${only?'checked':''}> Yalnızca sorunları göster</label></div>`+
-  (f.length?f.map(x=>`<div class="f ${x.status}"><button aria-expanded="false"><h4>${esc(x.title)}${x.detail&&x.status!=='pass'?`<small>${rich(x.detail)}</small>`:''}</h4><span class="sev">${SEV[x.sev]}</span><span class="pill">${ST[x.status]}</span></button>${x.steps.length?`<div class="how"><h5>Nasıl düzeltilir</h5><ol>${x.steps.map(s=>`<li>${rich(s)}</li>`).join('')}</ol><div class="refs">${esc(x.refs)}</div></div>`:''}</div>`).join(''):'<div class="empty">Bu bölümde sorun görünmüyor. Mühür temiz.</div>');
+  const ql=q.trim().toLowerCase();
+  const f=R.findings.filter(x=>(cat==='all'||x.cat===cat)&&(!only||x.status!=='pass')&&(!ql||x.title.toLowerCase().includes(ql)||x.detail.toLowerCase().includes(ql))).sort((a,b)=>o[a.status]-o[b.status]||sv[a.sev]-sv[b.sev]);
+  lastF=f;
+  const head=`<div class="top"><h3>${n?n[1]+' bulguları':'Tüm bulgular'}</h3><input class="srch" id="srch" placeholder="Bulgularda ara…" value="${esc(q)}"><label><input type="checkbox" id="only" ${only?'checked':''}> Yalnızca sorunları göster</label></div>`;
+  return head+(f.length?f.map((x,i)=>`<div class="f ${x.status}"><button aria-expanded="false"><h4>${esc(x.title)}${x.detail&&x.status!=='pass'?`<small>${rich(x.detail)}</small>`:''}</h4><span class="sev">${SEV[x.sev]}</span><span class="pill">${ST[x.status]}</span></button>${x.steps.length?`<div class="how"><button class="fixcp" data-i="${i}">Düzeltmeyi kopyala</button><h5>Nasıl düzeltilir</h5><ol>${x.steps.map(s=>`<li>${rich(s)}</li>`).join('')}</ol><div class="refs">${esc(x.refs)}</div></div>`:''}</div>`).join(''):'<div class="empty">Bu bölümde sorun görünmüyor. Mühür temiz.</div>');
 }
 function aiPane(){
   const a=R.ai_view;

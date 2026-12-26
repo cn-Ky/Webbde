@@ -50,10 +50,12 @@ fn vparse(s: &str) -> Vec<u32> { s.split('.').map(|x| x.parse().unwrap_or(0)).co
 fn vlt(a: &str, b: &str) -> bool { vparse(a) < vparse(b) }
 
 const BOTS: [&str; 8] = ["gptbot", "chatgpt-user", "claudebot", "anthropic-ai", "google-extended", "perplexitybot", "ccbot", "bytespider"];
-const TRACK: [(&str, &str); 12] = [("google-analytics.com", "Google Analytics"), ("googletagmanager.com", "Google Tag Manager"), ("connect.facebook.net", "Meta Pixel"), ("facebook.com/tr", "Meta Pixel"),
+const TRACK: [(&str, &str); 18] = [("google-analytics.com", "Google Analytics"), ("googletagmanager.com", "Google Tag Manager"), ("connect.facebook.net", "Meta Pixel"), ("facebook.com/tr", "Meta Pixel"),
     ("hotjar.com", "Hotjar"), ("clarity.ms", "Microsoft Clarity"), ("doubleclick.net", "Google Ads"), ("googleadservices.com", "Google Ads"), ("analytics.tiktok.com", "TikTok Pixel"),
-    ("snap.licdn.com", "LinkedIn Insight"), ("mc.yandex.ru", "Yandex Metrica"), ("criteo.", "Criteo")];
-const THIRD: [(&str, &str); 3] = [("fonts.googleapis.com", "Google Fonts"), ("youtube.com/embed", "YouTube gömme"), ("maps.googleapis.com", "Google Maps")];
+    ("snap.licdn.com", "LinkedIn Insight"), ("mc.yandex.ru", "Yandex Metrica"), ("criteo.", "Criteo"), ("segment.com", "Segment"), ("segment.io", "Segment"), ("intercom.io", "Intercom"),
+    ("mixpanel.com", "Mixpanel"), ("amplitude.com", "Amplitude"), ("hs-analytics.net", "HubSpot")];
+const THIRD: [(&str, &str); 6] = [("fonts.googleapis.com", "Google Fonts"), ("youtube.com/embed", "YouTube gömme"), ("maps.googleapis.com", "Google Maps"),
+    ("cdn.jsdelivr.net", "jsDelivr CDN"), ("unpkg.com", "unpkg CDN"), ("cdnjs.cloudflare.com", "cdnjs CDN")];
 const CMPS: [&str; 12] = ["cookiebot", "onetrust", "iubenda", "cookieyes", "klaro", "complianz", "cookie-law-info", "osano", "usercentrics", "borlabs", "cookieconsent", "çerez tercih"];
 
 fn robots_groups(t: &str) -> (Vec<&'static str>, Vec<String>) {
@@ -113,6 +115,8 @@ fn header_checks(h: &HeaderMap, https: bool, o: &mut Vec<Finding>) -> Vec<Cookie
     let leak: Vec<String> = [hv(h, "server").filter(|s| s.chars().any(|c| c.is_ascii_digit())), hv(h, "x-powered-by")].into_iter().flatten().collect();
     add(o, "sec", "low", Some(leak.is_empty()), "Sürüm bilgisi sızıntısı", format!("Başlıklar teknolojiyi açık ediyor: {}", leak.join(", ")), "CWE-200", &["nginx: `server_tokens off;` — Apache: `ServerTokens Prod`.", "`X-Powered-By` başlığını kaldırın."]);
     add(o, "sec", "med", Some(hv(h, "access-control-allow-origin").as_deref() != Some("*")), "CORS politikası", "`Access-Control-Allow-Origin: *` her siteye izin veriyor.", "CWE-942", &["Joker (`*`) yerine yalnızca güvendiğiniz kökenleri tek tek yazın."]);
+    add(o, "sec", "low", Some(hv(h, "cross-origin-opener-policy").is_some()), "Cross-Origin-Opener-Policy", "Sayfa, başka sekmelerden pencere referansıyla erişilebilir durumda.", "CWE-1021", &["`Cross-Origin-Opener-Policy: same-origin` ekleyin."]);
+    add(o, "sec", "low", Some(hv(h, "cross-origin-resource-policy").is_some()), "Cross-Origin-Resource-Policy", "Kaynaklarınız başka sitelerce gömülebilir (hotlink/Spectre yüzeyi).", "CWE-346", &["Statik kaynaklara `Cross-Origin-Resource-Policy: same-origin` veya `same-site` ekleyin."]);
     cookies
 }
 
@@ -379,6 +383,11 @@ pub async fn run(input: String, depth: usize, active: bool, token: String, cance
             }
         }
     }
+    if let Ok(r) = c.request(reqwest::Method::OPTIONS, fin.clone()).send().await {
+        let allow = hv(r.headers(), "allow").unwrap_or_default().to_uppercase();
+        let risky: Vec<&str> = ["PUT", "DELETE", "CONNECT", "TRACE"].iter().filter(|m| allow.contains(*m)).copied().collect();
+        if !allow.is_empty() { add(&mut f, "sec", "low", if risky.is_empty() { Some(true) } else { None }, "Desteklenen HTTP yöntemleri", format!("Sunucu şunları kabul ediyor: {allow}. Bunlar genel ziyaretçi için açıksa gereksiz saldırı yüzeyi oluşturur.", ), "CWE-650", &["Yalnızca gerçekten kullandığınız yöntemleri (GET, POST, HEAD) açık bırakın.", "PUT/DELETE/TRACE/CONNECT’i kimlik doğrulaması olmayan uçlarda kapatın."]);}
+    }
     prog("HTML yapısı çözümleniyor".into());
     let ho = html_checks(&body, &fin, &h, &mut f);
 
@@ -510,6 +519,9 @@ pub async fn run(input: String, depth: usize, active: bool, token: String, cance
             add(&mut f, "sec", "med", Some(spf.is_some()), "SPF kaydı", "Alan adı adına sahte e-posta gönderilmesini zorlaştıran SPF kaydı yok.", "E-posta sahteciliği", &["DNS’e TXT kaydı ekleyin: `v=spf1 include:<posta-saglayicisi> ~all`."]);
             add(&mut f, "sec", "med", match &dmarc { None => Some(false), Some(d) if d.contains("p=none") => None, _ => Some(true) }, "DMARC kaydı", "DMARC yok veya `p=none` (yalnızca izleme).", "E-posta sahteciliği", &["`_dmarc` altında TXT ekleyin: `v=DMARC1; p=quarantine; rua=mailto:dmarc@alanadiniz.com`.", "Raporları inceleyip `p=reject`’e geçin."]);
         }
+        let caa = doh(&c, apex, "CAA").await;
+        dns.push(("CAA".into(), if caa.is_empty() { "yok".into() } else { clip(&caa.join(" | "), 160) }));
+        add(&mut f, "sec", "low", Some(!caa.is_empty()), "CAA kaydı", "Hangi sertifika otoritelerinin sertifika verebileceğini kısıtlayan CAA kaydı yok.", "RFC 8659", &["DNS’e `CAA 0 issue \"letsencrypt.org\"` gibi bir kayıt ekleyin (kullandığınız otoriteye göre)."]);
     }
 
     prog("Mobil uyum, tasarım ve backend inceleniyor".into());

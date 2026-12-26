@@ -30,9 +30,11 @@ pub async fn active(base: &Url, token: &str, f: &mut Vec<Finding>, prog: &(dyn F
         if !ok { return Err(format!("Aktif test için sahiplik doğrulanamadı. Sitenize /.well-known/webbde.txt dosyasını, içinde yalnızca şu kodla ekleyin: {token}")); }
     }
     prog("Açıkta kalan hassas dosyalar aranıyor".into());
-    let files: [(&str, &[&str]); 9] = [("/.env", &["DB_", "APP_KEY", "SECRET", "PASSWORD"]), ("/.git/HEAD", &["ref: refs/"]), ("/.git/config", &["[core]"]),
+    let files: [(&str, &[&str]); 15] = [("/.env", &["DB_", "APP_KEY", "SECRET", "PASSWORD"]), ("/.git/HEAD", &["ref: refs/"]), ("/.git/config", &["[core]"]),
         ("/database.sql", &["CREATE TABLE", "INSERT INTO"]), ("/backup.zip", &["PK\u{3}\u{4}"]), ("/phpinfo.php", &["phpinfo()"]),
-        ("/server-status", &["Apache Server Status"]), ("/actuator/env", &["propertySources"]), ("/.DS_Store", &["Bud1"])];
+        ("/server-status", &["Apache Server Status"]), ("/actuator/env", &["propertySources"]), ("/.DS_Store", &["Bud1"]),
+        ("/.htpasswd", &[":$"]), ("/config.json", &["password", "secret", "api_key"]), ("/docker-compose.yml", &["services:"]),
+        ("/wp-config.php.bak", &["DB_PASSWORD"]), ("/.aws/credentials", &["aws_access_key_id"]), ("/id_rsa", &["BEGIN OPENSSH PRIVATE KEY", "BEGIN RSA PRIVATE KEY"])];
     let mut open = vec![];
     for (p, sig) in files {
         if let Some((200, b)) = get(&c, j(p)?).await { if !b.trim_start().starts_with("<!") && sig.iter().any(|s| b.contains(s)) || p == "/phpinfo.php" && b.contains("phpinfo()") { open.push(p); } }
@@ -41,6 +43,16 @@ pub async fn active(base: &Url, token: &str, f: &mut Vec<Finding>, prog: &(dyn F
     let mut list = vec![];
     for p in ["/uploads/", "/images/", "/assets/", "/backup/"] { if get(&c, j(p)?).await.map_or(false, |(s, b)| s == 200 && b.contains("Index of /")) { list.push(p); } }
     add(f, "sec", "med", Some(list.is_empty()), "Dizin listeleme", format!("İçeriği listelenen klasörler: {}", list.join(", ")), "CWE-548", &["nginx: `autoindex off;` — Apache: `Options -Indexes`."]);
+
+    prog("Yönetim paneli adresleri kontrol ediliyor".into());
+    let mut admin = vec![];
+    for p in ["/wp-admin/", "/wp-login.php", "/administrator/", "/admin/", "/phpmyadmin/", "/user/login", "/_profiler/"] {
+        if let Some((st, b)) = get(&c, j(p)?).await { if st == 200 && !b.to_lowercase().contains("404") { admin.push(p); } }
+    }
+    if !admin.is_empty() {
+        add(f, "sec", "low", None, "Yönetim paneli dışarıdan erişilebilir", format!("Bulunan adresler: {}. Bir panelin var olması başlı başına açık değildir; ama saldırganların ilk denediği adreslerdir.", admin.join(", ")), "CWE-284", &[
+            "Panele IP kısıtlaması veya VPN arkasında erişim koyun.", "Çok faktörlü kimlik doğrulama (2FA) açın.", "Giriş denemelerine hız sınırlaması (rate limit) ekleyin.", "Varsayılan yönetici kullanıcı adını değiştirin."]);
+    }
 
     prog("CORS, yönlendirme, XSS ve SQL hata testleri".into());
     if let Ok(r) = c.get(base.clone()).header("origin", format!("https://{EVIL}")).send().await {
