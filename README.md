@@ -1,4 +1,4 @@
-# Webbde 0.3.1
+# Webbde 0.3.2
 Rust + Tauri v2 web sitesi tarayıcısı (güvenlik, mevzuat, YZ görünürlüğü, kalite). Otomatik güncellemeli.
 
 <div align="center">
