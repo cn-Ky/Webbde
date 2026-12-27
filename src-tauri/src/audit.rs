@@ -81,6 +81,47 @@ pub async fn active(base: &Url, token: &str, f: &mut Vec<Finding>, prog: &(dyn F
     add(f, "sec", "high", Some(sql.is_empty()), "SQL enjeksiyonu belirtisi", format!("Veritabanı hatası tetikleyen parametreler: {}", sql.join(", ")), "CWE-89 · OWASP A03:2021", &["Sorguları parametreli (prepared statement) yazın, metin birleştirmeyin.", "Veritabanı hatalarını kullanıcıya göstermeyin."]);
     let trace = c.request(reqwest::Method::TRACE, base.clone()).send().await.map_or(false, |r| r.status() == 200);
     add(f, "sec", "low", Some(!trace), "TRACE yöntemi", "Sunucu TRACE isteğini kabul ediyor.", "CWE-693", &["TRACE yöntemini sunucu ayarından kapatın."]);
+
+    prog("Komut enjeksiyonu, dizin geçişi ve şablon enjeksiyonu deneniyor".into());
+    let mut cmdi = vec![];
+    'k1: for k in ["q", "cmd", "name", "host", "ip", "file"] {
+        for payload in ["; id", "| id", "`id`", "$(id)"] {
+            if let Some((_, b)) = get(&c, with(base, k, payload)).await {
+                if b.contains("uid=") && b.contains("gid=") && !baseline.contains("uid=") { cmdi.push(k); continue 'k1; }
+            }
+        }
+    }
+    add(f, "sec", "high", Some(cmdi.is_empty()), "Komut enjeksiyonu belirtisi", format!("Sunucu komutu çalıştırıp çıktısını döndüren parametreler: {}", cmdi.join(", ")), "CWE-78 · OWASP A03:2021", &[
+        "Kullanıcı girdisini kabuk komutuna asla birleştirmeyin; işletim sistemi çağrısı yerine dilin kendi kütüphane fonksiyonlarını kullanın.",
+        "Kaçınılmazsa girdiyi izin listesiyle (whitelist) doğrulayın, kabuk yorumlamasını kapatan API'leri (ör. `execve` dizi biçimi) tercih edin.",
+        "Uygulamayı dosya sistemine ve ağa en düşük yetkiyle erişen ayrı bir sistem kullanıcısıyla çalıştırın."]);
+
+    let mut trav = vec![];
+    'k2: for k in ["file", "path", "page", "include", "doc", "download", "template"] {
+        for payload in ["../../../../../../etc/passwd", "..%2f..%2f..%2f..%2f..%2f..%2fetc%2fpasswd", "....//....//....//....//etc/passwd"] {
+            if let Some((_, b)) = get(&c, with(base, k, payload)).await {
+                if b.contains("root:x:0:0") { trav.push(k); continue 'k2; }
+            }
+        }
+    }
+    add(f, "sec", "high", Some(trav.is_empty()), "Dizin/dosya yolu geçişi (path traversal)", format!("Sunucu dışındaki dosyaları okutabilen parametreler: {}", trav.join(", ")), "CWE-22 · OWASP A01:2021", &[
+        "Dosya adını kullanıcıdan doğrudan almayın; izin verilen dosyalar için sabit bir eşleme (id → yol) kullanın.",
+        "Yol bileşenlerini normalize edip kök dizin dışına çıkan istekleri reddedin (`..` dizisini ayrıştırıp engelleyin).",
+        "Dosya okuma işlemini chroot/sandbox dizinine veya en düşük yetkili kullanıcıya sınırlayın."]);
+
+    let mut ssti = vec![];
+    for k in ["name", "q", "search", "template", "title"] {
+        for payload in ["{{7*7}}", "${7*7}", "#{7*7}", "<%= 7*7 %>"] {
+            if let Some((_, b)) = get(&c, with(base, k, payload)).await {
+                if b.contains("49") && !baseline.contains("49") { ssti.push(k); break; }
+            }
+        }
+    }
+    ssti.dedup();
+    add(f, "sec", "high", Some(ssti.is_empty()), "Sunucu taraflı şablon enjeksiyonu (SSTI) belirtisi", format!("Şablon ifadesi hesaplanan parametreler: {}", ssti.join(", ")), "CWE-1336 · OWASP A03:2021", &[
+        "Kullanıcı girdisini şablon motoruna ham metin olarak vermeyin; yalnızca önceden tanımlı değişkenlere veri olarak bağlayın.",
+        "Şablonları önceden derleyin, kullanıcıdan şablon dizesi kabul etmeyin.",
+        "Şablon motorunu sandbox/logic-less modda çalıştırın (ör. Mustache gibi mantık içermeyen motorlar)."]);
     Ok(())
 }
 

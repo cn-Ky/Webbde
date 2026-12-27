@@ -2,144 +2,88 @@
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Webbde</title>
 <style>
-:root{--blue:#1f3bff;--navy:#0c1445;--ink:#0c1445;--paper:#eceff5;--card:#fff;--line:#d3d9e6;--mut:#5d6788;--ok:#0f8f6b;--warn:#b7791f;--bad:#d4204d;--hi:#f4ef5c;
---disp:"Bahnschrift","DIN Alternate","Avenir Next Condensed","Arial Narrow",Impact,sans-serif;--body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Consolas,monospace}
-/* Koyu mod yalnızca rapor okuma alanını (#rep) etkiler; --navy hep sabit kalır (koyu panellerin arka planı), yalnızca --ink (gövde yazısı) döner. */
-#rep.dark{--paper:#0b0e1c;--card:#121832;--line:#273058;--mut:#9aa3cc;--ink:#eef1ff}
-.theme{position:fixed;top:18px;right:20px;z-index:60;border:2px solid #fff;background:none;color:#fff;font:700 13px var(--disp);padding:7px 14px;cursor:pointer;border-radius:3px}
-.theme:hover{background:var(--hi);border-color:var(--hi);color:var(--navy)!important}
-@media print{.theme,.act,aside .brand,.stop,#upd{display:none!important}#rep.on{display:block}aside{position:static;height:auto;background:#fff;color:#000}main{padding:0}.f .how{display:block!important}}
-*{box-sizing:border-box;margin:0}
-html,body{height:100%}
-body{font:15px/1.55 var(--body);color:var(--ink);background:var(--paper)}
-:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+:root{color-scheme:light;--bg:#f4f6fa;--card:#fff;--ink:#111a36;--mut:#5b6480;--line:#e0e4ee;--acc:#2642d9;--soft:#eaedfc;--side:#0f1733;--ok:#0d7f5f;--warn:#a5670c;--bad:#c81e48;--mono:ui-monospace,"SF Mono",Consolas,monospace}
+body.dark{color-scheme:dark;--bg:#0b0f1d;--card:#131a2e;--ink:#e9ecf8;--mut:#98a1bf;--line:#252e4a;--acc:#7d92ff;--soft:#1b2444;--side:#080b16;--ok:#3fd0a0;--warn:#e9b44c;--bad:#ff6f8f}
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1,h2,h3,h4{letter-spacing:-.015em;line-height:1.25}
 .view{display:none;min-height:100%}.view.on{display:block}
-
-/* Ana ekran: tam kobalt mavi, mühürlenen belge */
-#home,#busy{background:var(--blue);color:#fff;position:relative;overflow:hidden}
-#home.on,#busy.on{display:grid;place-items:center;padding:40px}
-.brand{position:absolute;top:28px;left:36px;font:700 20px var(--disp);letter-spacing:.02em;display:flex;gap:10px;align-items:center}
-.brand i{width:22px;height:22px;border:3px solid #fff;border-radius:50%;position:relative}
-.brand i:after{content:"";position:absolute;inset:3px;background:var(--hi);border-radius:50%}
-.hero{max-width:860px;width:100%}
-.hero h1{font:700 clamp(64px,13vw,168px)/.86 var(--disp);letter-spacing:-.025em}
-.hero h1 span{display:block;color:var(--hi)}
-.hero p{margin:26px 0 30px;max-width:46ch;font-size:18px;opacity:.9}
-.bar{display:flex;background:#fff;border-radius:4px;padding:6px;box-shadow:8px 8px 0 var(--navy)}
-.bar input{flex:1;border:0;background:none;font:500 20px var(--body);padding:14px 16px;color:var(--navy);min-width:0}
-.bar input:focus{outline:none}.bar:focus-within{box-shadow:8px 8px 0 var(--hi)}
-.bar button{border:0;background:var(--navy);color:#fff;font:700 18px var(--disp);padding:0 30px;border-radius:2px;cursor:pointer}
-.bar button:hover{background:var(--blue)}
-.note{margin-top:30px;font-size:13px;opacity:.75;max-width:60ch}
-#err{margin-top:16px;background:var(--hi);color:var(--navy);padding:10px 14px;font-weight:600;display:none}
-#err:not(:empty){display:block}
-.stamp-bg{position:absolute;right:-60px;bottom:-70px;width:420px;height:420px;border:22px solid rgba(255,255,255,.12);border-radius:50%;transform:rotate(-14deg)}
-.stamp-bg:after{content:"";position:absolute;inset:50px;border:6px dashed rgba(255,255,255,.12);border-radius:50%}
-
-/* Tarama */
-.scan{width:min(520px,100%)}
-.scan h2{font:700 40px/1 var(--disp);word-break:break-all;margin-bottom:28px}
-.scan li{list-style:none;padding:10px 0;border-top:1px solid rgba(255,255,255,.25);display:flex;gap:12px;opacity:.35;transition:opacity .3s}
-.scan li.on{opacity:1}.scan li.done{opacity:.8}
-.scan li b{width:20px;color:var(--hi)}
-.sweep{height:4px;background:rgba(255,255,255,.2);margin-top:28px;overflow:hidden}
-.sweep:after{content:"";display:block;height:100%;width:30%;background:var(--hi);animation:sw 1.2s ease-in-out infinite alternate}
-@keyframes sw{to{transform:translateX(233%)}}
-
-/* Rapor */
-#rep.on{display:grid;grid-template-columns:340px 1fr;min-height:100%}
-aside{background:var(--navy);color:#fff;padding:28px 28px 36px;position:sticky;top:0;height:100vh;overflow:auto}
-aside .brand{position:static;margin-bottom:30px}
-aside h2{font:700 26px/1.05 var(--disp);word-break:break-all}
-aside small{display:block;margin:8px 0 26px;color:#aab3d6;font-size:13px}
-.grade{display:flex;align-items:center;gap:18px;margin-bottom:26px}
-.seal{width:112px;height:112px;border:6px double var(--c);color:var(--c);border-radius:50%;display:grid;place-items:center;font:700 54px var(--disp);transform:rotate(-8deg);animation:press .5s cubic-bezier(.2,1.6,.4,1) both}
-@keyframes press{from{transform:scale(2.2) rotate(-20deg);opacity:0}}
-.grade b{font:700 40px var(--disp)}.grade span{display:block;color:#aab3d6;font-size:13px}
-.g{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid #26306a;cursor:pointer;background:none;color:inherit;width:100%;border-left:0;border-right:0;border-bottom:0;text-align:left;font:inherit}
-.g[aria-pressed=true]{color:var(--hi)}
-.g svg{width:54px;height:54px;flex:none}
-.g circle{fill:none;stroke-width:9}.g .t{stroke:#26306a}
-.g .v{stroke-linecap:butt;transform:rotate(-90deg);transform-origin:50%50%;stroke-dasharray:var(--v) 327;animation:fill 1s .2s both}
-@keyframes fill{from{stroke-dasharray:0 327}}
-.g strong{font:700 17px var(--disp);display:block}.g em{font-style:normal;font-size:13px;color:#aab3d6}
-.act{display:flex;gap:8px;margin-top:22px}
-.act button{flex:1;padding:10px;border:1.5px solid #fff;background:none;color:#fff;font:600 14px var(--body);cursor:pointer}
-.act button:hover{background:#fff;color:var(--navy)}
-main{padding:30px 40px 60px;max-width:900px}
-.top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px;gap:14px;flex-wrap:wrap}
-.top h3{font:700 30px var(--disp)}
-.top label{font-size:14px;color:var(--mut);display:flex;gap:8px;align-items:center;cursor:pointer}
-.srch{flex:none;width:220px;max-width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;font:14px var(--body);border-radius:3px}
-.srch:focus{outline:none;border-color:var(--blue)}
-.fixcp{all:unset;cursor:pointer;float:right;font:700 12px var(--disp);color:var(--blue);border:1.5px solid var(--blue);padding:3px 10px;border-radius:3px}
-.fixcp:hover{background:var(--blue);color:#fff}
-.f{background:var(--card);border:1px solid var(--line);margin-bottom:10px;border-left:6px solid var(--c)}
-.f.pass{--c:var(--ok)}.f.warn{--c:var(--warn)}.f.fail{--c:var(--bad)}
-.f>button{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:16px;padding:16px 18px;cursor:pointer}
-.f>button:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
-.f h4{font:600 16px var(--body);flex:1}
-.f h4 small{display:block;font-weight:400;font-size:13px;color:var(--mut);margin-top:2px}
-.pill{font:700 14px var(--disp);color:var(--c);border:2px solid var(--c);padding:1px 10px;transform:rotate(-3deg);flex:none}
-.sev{font-size:12px;color:var(--mut);width:48px;text-align:right;flex:none}
-.how{display:none;padding:2px 22px 22px 24px;border-top:1px dashed var(--line)}
-.f.open .how{display:block}
-.how h5{font:700 15px var(--disp);margin:16px 0 8px;color:var(--blue)}
-.how ol{padding-left:22px;max-width:70ch}.how li{margin:7px 0;padding-left:4px}
-code{font:13px var(--mono);background:var(--paper);padding:2px 6px;border:1px solid var(--line);border-radius:3px;word-break:break-word}
-.empty{padding:40px;text-align:center;color:var(--mut)}
-
-.opts{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
-.opts label{cursor:pointer}.opts input{position:absolute;opacity:0}
-.opts span{display:block;padding:8px 16px;border:2px solid rgba(255,255,255,.5);font:700 15px var(--disp)}
-.opts input:checked+span{background:var(--hi);color:var(--navy);border-color:var(--hi)}
-.opts input:focus-visible+span{outline:3px solid var(--hi);outline-offset:2px}
-.ok-box{display:flex;gap:10px;margin-top:16px;font-size:13px;max-width:60ch;align-items:flex-start;cursor:pointer}
-.scan ul{max-height:46vh;overflow:auto}
-.stop{margin-top:22px;border:2px solid rgba(255,255,255,.5);background:none;color:#fff;font:700 15px var(--disp);padding:8px 16px;cursor:pointer}.stop:hover{background:var(--hi);color:var(--navy);border-color:var(--hi)}
-.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
-.sum div{background:var(--card);border:1px solid var(--line);padding:12px 16px;border-top:5px solid var(--c)}
-.sum b{font:700 34px/1 var(--disp);display:block}.sum span{font-size:13px;color:var(--mut)}
-.prio{background:var(--navy);color:#fff;padding:16px 22px;margin-bottom:18px}
-.prio h3{font:700 18px var(--disp);color:var(--hi);margin-bottom:6px}.prio ol{padding-left:22px}.prio li{margin:4px 0}
-.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
-.tabs button{border:0;background:none;padding:10px 16px;font:700 16px var(--disp);color:var(--mut);cursor:pointer}
-.tabs button[aria-selected=true]{background:var(--navy);color:#fff}
-.refs{font:12px var(--mono);color:var(--mut);margin-top:14px}
-.panel{background:var(--card);border:1px solid var(--line);padding:20px 24px;margin-bottom:14px}
-.panel h4{font:700 19px var(--disp);margin-bottom:10px}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th{text-align:left;font:700 14px var(--disp);color:var(--mut);padding:6px 10px 6px 0;border-bottom:2px solid var(--line)}
-td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word}
-td.m{font-family:var(--mono);font-size:12px}
-.tag{display:inline-block;font:700 13px var(--disp);padding:0 8px;border:2px solid var(--c);color:var(--c);transform:rotate(-2deg)}
-.tag.ok{--c:var(--ok)}.tag.no{--c:var(--bad)}.tag.wa{--c:var(--warn)}
-.view-box{font:13px/1.6 var(--mono);background:var(--paper);border:1px solid var(--line);padding:14px;white-space:pre-wrap;max-height:260px;overflow:auto}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:900px){.cols,.sum{grid-template-columns:1fr}}
-#upd{position:fixed;right:20px;bottom:20px;z-index:50;background:var(--hi);color:var(--navy);padding:14px 18px;box-shadow:6px 6px 0 var(--navy);display:none;max-width:340px;font-weight:600}
-#upd.on{display:block}#upd button{margin-top:10px;border:0;background:var(--navy);color:#fff;font:700 15px var(--disp);padding:8px 16px;cursor:pointer}
-.lnk{all:unset;cursor:pointer;text-decoration:underline;font-size:13px}.lnk:focus-visible{outline:3px solid var(--hi)}
-@media(max-width:900px){#rep.on{grid-template-columns:1fr}aside{position:static;height:auto}main{padding:24px 18px}.hero h1{font-size:25vw}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;font-size:16px}
+.brand i{width:20px;height:20px;border-radius:50%;border:2px solid var(--acc);box-shadow:inset 0 0 0 3px var(--bg);background:var(--acc)}
+.theme{position:fixed;top:18px;right:20px;z-index:60;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px}
+#home>.brand,#busy>.brand{position:absolute;top:22px;left:28px}
+#home.on{display:grid;grid-template-columns:minmax(0,620px) 260px;gap:64px;justify-content:center;align-content:center;padding:72px 32px 32px}
+.hero h1{font-size:40px;letter-spacing:-.03em}.hero>p{color:var(--mut);font-size:16px;margin:10px 0 24px;max-width:52ch}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 12px 32px -18px #111a3655}
+.bar{display:flex;gap:8px}.bar input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:16px}
+.bar button,#upd button{background:#2642d9;color:#fff;border:0;border-radius:8px;padding:0 28px;font-weight:600}
+.ok-box{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);margin-top:12px;padding-top:12px;font-size:12.5px;color:var(--mut);cursor:pointer}.ok-box b{color:var(--ink)}.ok-box input{margin-top:3px;accent-color:var(--acc)}
+#tokwrap{display:block;margin-top:4px}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--bg);border-radius:9px;padding:4px;margin-top:12px}
+.opts input{position:absolute;opacity:0}.opts span{display:block;text-align:center;padding:7px 4px;border-radius:6px;cursor:pointer;color:var(--mut)}
+.opts input:checked+span{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px #0003}.opts input:focus-visible+span{outline:2px solid var(--acc)}
+#err{display:none;margin-top:12px;padding:10px 14px;border:1px solid var(--bad);color:var(--bad);border-radius:8px}#err:not(:empty){display:block}
+.note{font-size:12px;color:var(--mut);margin-top:16px}.lnk{background:none;border:0;text-decoration:underline;color:var(--acc)}
+.scope{list-style:none;align-self:center;border-left:1px solid var(--line);padding-left:28px}.scope li{padding:9px 0}.scope b{display:block}.scope span{color:var(--mut);font-size:13px}
+#busy.on{display:grid;place-items:center;padding:70px 24px 24px}
+.scan{width:min(520px,100%);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px}
+.scan h2{font-size:20px;word-break:break-all;margin-bottom:16px}.scan ul{list-style:none;padding:0;max-height:44vh;overflow:auto}
+.scan li{display:flex;gap:10px;padding:6px 0;color:var(--mut)}.scan li.on{color:var(--ink);font-weight:600}.scan li b{width:14px;color:var(--ok)}
+.sweep{height:4px;background:var(--soft);border-radius:4px;overflow:hidden;margin:18px 0}.sweep:after{content:"";display:block;width:30%;height:100%;background:var(--acc);animation:sw 1.2s ease-in-out infinite alternate}@keyframes sw{to{transform:translateX(233%)}}
+.stop,.act button{background:none;border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+#rep.on{display:grid;grid-template-columns:280px minmax(0,1fr)}
+aside{background:var(--side);color:#fff;position:sticky;top:0;height:100vh;overflow:auto;padding:22px 16px}
+aside .brand i{box-shadow:inset 0 0 0 3px #0f1733}aside h2{font-size:17px;margin-top:24px;word-break:break-all}aside small,.grade span{display:block;color:#9aa4c8;font-size:12px}
+.grade{display:flex;gap:14px;align-items:center;margin:18px 0}.seal{width:64px;height:64px;border-radius:50%;border:4px solid var(--c);display:grid;place-items:center;font-size:28px;font-weight:700}.grade b{font-size:28px}
+#rep aside{--ok:#3fd0a0;--warn:#e9b44c;--bad:#ff6f8f}
+.g{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px}.g:hover{background:#ffffff0f}.g[aria-pressed=true]{background:#ffffff1f}
+.g svg{width:32px;height:32px;flex:none}.g circle{fill:none;stroke-width:14}.g .t{stroke:#ffffff1c}.g .v{transform:rotate(-90deg);transform-origin:50% 50%;stroke-dasharray:var(--v) 327}
+.g strong{display:block;font-size:13px}.g em{font-style:normal;font-size:12px;color:#9aa4c8}
+.act{display:flex;gap:6px;margin-top:10px}.act button{flex:1;font-size:12px;padding:8px 4px;border-color:#ffffff30}
+main{padding:64px 32px 48px;width:100%;max-width:1040px;margin:0 auto}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.sum div,.prio,.panel,.f{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.sum div{padding:14px 18px}.sum b{display:block;font-size:30px;color:var(--c)}.sum span{color:var(--mut)}
+.prio{padding:16px 20px;margin-bottom:22px}.prio h3{font-size:15px;margin-bottom:6px}.prio ol{padding-left:20px}.prio li{padding:3px 0}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 0;color:var(--mut)}.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc);font-weight:600}
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.top h3{font-size:18px;margin-right:auto}.top label{display:flex;gap:6px;color:var(--mut)}.srch{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;width:220px}
+.f{margin-bottom:8px;overflow:hidden}.f.pass{--c:var(--ok)}.f.warn{--c:var(--warn)}.f.fail{--c:var(--bad)}
+.f>button{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:13px 16px}.f>button:hover{background:var(--soft)}.f>button:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+.f h4{flex:1;font-size:14px}.f h4 small{display:block;font-weight:400;color:var(--mut);letter-spacing:0;margin-top:2px}.sev{font-size:12px;color:var(--mut)}
+.pill,.tag{font-size:12px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border-radius:20px;padding:2px 10px;white-space:nowrap}.tag.ok{--c:var(--ok)}.tag.no{--c:var(--bad)}.tag.wa{--c:var(--warn)}
+.how{display:none;padding:12px 20px 18px 39px;border-top:1px solid var(--line)}.f.open .how{display:block}.how h5{font-size:13px;margin-bottom:6px}.how ol{padding-left:18px;max-width:72ch}.how li{margin:6px 0}
+.fixcp{float:right;background:none;border:1px solid var(--line);border-radius:6px;color:var(--acc);font-size:12px;padding:4px 10px}
+code{font:12px var(--mono);background:var(--soft);border-radius:4px;padding:1px 5px;word-break:break-all}
+.refs{font:12px var(--mono);color:var(--mut);margin-top:10px}.empty{padding:36px;text-align:center;color:var(--mut)}
+.panel{padding:18px 20px;margin-bottom:12px;overflow-x:auto}.panel h4{font-size:15px;margin-bottom:10px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word}th{color:var(--mut)}td.m{font:12px var(--mono)}
+.view-box{font:12px/1.6 var(--mono);background:var(--bg);border-radius:8px;padding:12px;white-space:pre-wrap;max-height:260px;overflow:auto}
+#upd{display:none;position:fixed;right:20px;bottom:20px;z-index:50;max-width:320px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;box-shadow:0 12px 30px #0004}#upd.on{display:block}#upd button{margin-top:10px;padding:8px 14px}
+@media(max-width:1000px){#home.on{grid-template-columns:minmax(0,620px)}.scope{display:none}.cols{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media print{.theme,.act,.srch,#upd,.fixcp{display:none!important}#rep.on{display:block}aside{position:static;height:auto}main{padding:0}.how{display:block}}
 </style></head><body>
 <button class="theme" id="theme" type="button" aria-pressed="false">Koyu mod</button>
 
 <section id="home" class="view on">
-  <div class="brand"><i></i>Webbde</div><div class="stamp-bg"></div>
+  <div class="brand"><i></i>Webbde</div>
   <div class="hero">
-    <h1>Siteni<span>mühürle.</span></h1>
-    <p>Adresi yapıştır. Güvenlik açıklarını, mevzuata uyumu ve yapay zekâya görünürlüğü tek taramada çıkaralım; her eksiğin çözümünü adım adım yazalım.</p>
-    <form class="bar" id="form"><input id="u" placeholder="ornek.com" autocomplete="off" spellcheck="false" aria-label="Site adresi" autofocus><button>Tara</button></form>
+    <h1>Sitenizi denetleyin</h1>
+    <p>Adresi yazın. Güvenlik açıklarını, mevzuata uyumu ve yapay zekâya görünürlüğü tek taramada çıkaralım; her eksiğin çözümünü adım adım yazalım.</p>
+    <div class="box"><form class="bar" id="form"><input id="u" placeholder="ornek.com" autocomplete="off" spellcheck="false" aria-label="Site adresi" autofocus><button>Siteyi tara</button></form>
     <div class="opts" role="radiogroup" aria-label="Tarama derinliği">
-      <label><input type="radio" name="d" value="1"><span>Hızlı: 1 sayfa</span></label>
-      <label><input type="radio" name="d" value="10" checked><span>Standart: 10 sayfa</span></label>
-      <label><input type="radio" name="d" value="25"><span>Derin: 25 sayfa</span></label>
+      <label><input type="radio" name="d" value="1"><span>Hızlı · 1</span></label>
+      <label><input type="radio" name="d" value="10" checked><span>Standart · 10</span></label>
+      <label><input type="radio" name="d" value="25"><span>Derin · 25</span></label>
       <label><input type="radio" name="d" value="0"><span>Tüm site</span></label></div>
-    <label class="ok-box"><input type="checkbox" id="act"> <span><b>Aktif açık testi</b> — yalnızca kendi sitenizde kullanın. Açarsanız sahiplik kanıtı istenir: <code id="tok" style="color:var(--navy)"></code> kodunu sitenizdeki <b>/.well-known/webbde.txt</b> dosyasına ekleyin (localhost için gerekmez). Kapalıyken tarama tamamen pasiftir, kimseden izin istemez.</span></label>
+    <label class="ok-box"><input type="checkbox" id="act"> <span><b>Kendi sitem — derin tara</b>, XSS, SQL enjeksiyonu ve açıkta kalan dosyaları gerçek isteklerle sınasın. <span id="tokwrap" hidden>Sitenize <code id="tok"></code> kodunu <b>/.well-known/webbde.txt</b> dosyasına ekleyin.</span></span></label>
+    </div>
     <div id="err" role="alert"></div>
-    <p class="note">Aktif test kapalıyken Webbde saldırı verisi göndermez; açıkken yalnızca zararsız, veri değiştirmeyen deneme istekleri yollar. Yalnızca sahibi olduğunuz ya da izin aldığınız siteleri tarayın. Sonuçlar hukuki görüş değildir. <button class="lnk" id="chk" type="button">Güncellemeleri denetle</button></p>
+    <p class="note">Varsayılan tarama pasiftir, saldırı verisi göndermez. Derin tarama yalnızca sahipliği doğrulanan sitelerde çalışır. Yalnızca sahibi olduğunuz ya da yazılı izin aldığınız siteleri tarayın; izinsiz tarama suç oluşturabilir. Sonuçlar hukuki görüş değildir. <button class="lnk" id="chk" type="button">Güncellemeleri denetle</button></p>
   </div>
+<ul class="scope"><li><b>Güvenlik</b><span>XSS, başlıklar, TLS, DNS</span></li><li><b>Mevzuat</b><span>KVKK, çerez, e-ticaret</span></li><li><b>Yapay zekâ</b><span>Botlar, yapı, okunabilirlik</span></li><li><b>Kalite</b><span>Hız, erişilebilirlik</span></li><li><b>Tasarım</b><span>Mobil uyum, arayüz</span></li><li><b>Backend</b><span>Hatalar, yanıtlar</span></li></ul>
 </section>
 
 <section id="busy" class="view"><div class="brand"><i></i>Webbde</div><div class="scan">
@@ -165,26 +109,20 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const rich=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
 const CATS=[['sec','Güvenlik','XSS, başlıklar, TLS, DNS'],['legal','Mevzuat','KVKK, çerez, e-ticaret'],['ai','Yapay zekâ','Botlar, yapı, okunabilirlik'],['qual','Kalite','Hız, erişilebilirlik'],['ux','Tasarım','Mobil uyum, arayüz'],['back','Backend','Hatalar, yanıtlar']];
 const ST={pass:'Uygun',warn:'İnceleyin',fail:'Eksik'},SEV={high:'yüksek',med:'orta',low:'düşük'};
-const col=v=>v>=80?'#5be3b3':v>=50?'#f4c95d':'#ff6b8b';
+const col=v=>v>=80?'var(--ok)':v>=50?'var(--warn)':'var(--bad)';
 const grade=v=>v>=90?'A':v>=75?'B':v>=60?'C':v>=40?'D':'F';
-const TABS=[['f','Bulgular'],['a','Yapay zekâ gözüyle'],['p','Sayfalar'],['t','Teknik detay']];
-let darkMode=false;try{darkMode=localStorage.getItem('wbtheme')==='dark'}catch(_){}
-function paintTheme(){
-  const onRep=document.getElementById('rep').classList.contains('on');
-  document.getElementById('rep').classList.toggle('dark',darkMode);
-  $('#theme').textContent=darkMode?'Açık mod':'Koyu mod';
-  $('#theme').setAttribute('aria-pressed',String(darkMode));
-  // Rapor ekranında ve koyu moddayken düğme açık renkli, aksi halde her zaman koyu/açık zemine göre sabit kalır.
-  const col=(onRep&&!darkMode)?'var(--navy)':'#fff';
-  $('#theme').style.color=col;$('#theme').style.borderColor=col;
-}
+const TABS=[['f','Bulgular'],['a','Yapay zekâ gözüyle'],['p','Sayfalar'],['m','Site haritası'],['t','Teknik detay']];
+let darkMode=matchMedia('(prefers-color-scheme: dark)').matches;try{const t=localStorage.getItem('wbtheme');if(t)darkMode=t==='dark'}catch(_){}
+function paintTheme(){document.body.classList.toggle('dark',darkMode);$('#theme').textContent=darkMode?'Açık mod':'Koyu mod';$('#theme').setAttribute('aria-pressed',String(darkMode))}
 $('#theme').onclick=()=>{darkMode=!darkMode;try{localStorage.setItem('wbtheme',darkMode?'dark':'light')}catch(_){}paintTheme()};
 let R=null,cat='all',tab='f',token='',q='',lastF=[];
 try{token=localStorage.getItem('wbt')||''}catch(_){}
 if(!token){token=crypto.randomUUID();try{localStorage.setItem('wbt',token)}catch(_){}}
 $('#tok').textContent=token;
+$('#act').onchange=()=>{$('#tokwrap').hidden=!$('#act').checked};
 function show(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));paintTheme()}
 paintTheme();
+function isLocal(u){try{const h=new URL(/^https?:\/\//i.test(u)?u:'http://'+u).hostname;return h==='localhost'||h==='[::1]'||/^(127\.\d+|10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/.test(h)}catch(_){return false}}
 $('#form').onsubmit=async e=>{
   e.preventDefault();const url=$('#u').value.trim();if(!url)return;
   const depth=+document.querySelector('input[name=d]:checked').value;
@@ -192,7 +130,7 @@ $('#form').onsubmit=async e=>{
   const log=m=>{const u=$('#steps');u.querySelectorAll('.on').forEach(l=>{l.className='done';l.firstChild.textContent='✓'});
     const li=document.createElement('li');li.className='on';li.innerHTML='<b></b><span></span>';li.lastChild.textContent=m;u.appendChild(li);u.scrollTop=1e6};
   const un=await window.__TAURI__.event.listen('progress',ev=>log(ev.payload));
-  try{R=await window.__TAURI__.core.invoke('scan',{url,depth,active:$('#act').checked,token});cat='all';tab='f';render();show('rep')}
+  try{R=await window.__TAURI__.core.invoke('scan',{url,depth,active:isLocal(url)||$('#act').checked,token});cat='all';tab='f';render();show('rep')}
   catch(x){show('home');$('#err').textContent=String(x)}finally{un();$('#stop').textContent='Taramayı durdur'}
 };
 $('#stop').onclick=async e=>{e.target.textContent='Durduruluyor…';try{await window.__TAURI__.core.invoke('cancel_scan')}catch(_){}};
@@ -214,7 +152,7 @@ function pane(){
   document.querySelectorAll('.g').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===cat));
   $('#tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${n}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;pane()});
-  $('#pane').innerHTML={f:findings,a:aiPane,p:pagesPane,t:techPane}[tab]();
+  $('#pane').innerHTML={f:findings,a:aiPane,p:pagesPane,m:sitemapPane,t:techPane}[tab]();
   if(tab==='f'){
     $('#only').onchange=()=>pane();
     const s=$('#srch');s.oninput=()=>{q=s.value;pane()};s.focus();s.selectionStart=s.selectionEnd=s.value.length;
@@ -230,7 +168,7 @@ function findings(){
   const f=R.findings.filter(x=>(cat==='all'||x.cat===cat)&&(!only||x.status!=='pass')&&(!ql||x.title.toLowerCase().includes(ql)||x.detail.toLowerCase().includes(ql))).sort((a,b)=>o[a.status]-o[b.status]||sv[a.sev]-sv[b.sev]);
   lastF=f;
   const head=`<div class="top"><h3>${n?n[1]+' bulguları':'Tüm bulgular'}</h3><input class="srch" id="srch" placeholder="Bulgularda ara…" value="${esc(q)}"><label><input type="checkbox" id="only" ${only?'checked':''}> Yalnızca sorunları göster</label></div>`;
-  return head+(f.length?f.map((x,i)=>`<div class="f ${x.status}"><button aria-expanded="false"><h4>${esc(x.title)}${x.detail&&x.status!=='pass'?`<small>${rich(x.detail)}</small>`:''}</h4><span class="sev">${SEV[x.sev]}</span><span class="pill">${ST[x.status]}</span></button>${x.steps.length?`<div class="how"><button class="fixcp" data-i="${i}">Düzeltmeyi kopyala</button><h5>Nasıl düzeltilir</h5><ol>${x.steps.map(s=>`<li>${rich(s)}</li>`).join('')}</ol><div class="refs">${esc(x.refs)}</div></div>`:''}</div>`).join(''):'<div class="empty">Bu bölümde sorun görünmüyor. Mühür temiz.</div>');
+  return head+(f.length?f.map((x,i)=>`<div class="f ${x.status}"><button aria-expanded="false"><h4>${esc(x.title)}${x.detail&&x.status!=='pass'?`<small>${rich(x.detail)}</small>`:''}</h4><span class="sev">${SEV[x.sev]}</span><span class="pill">${ST[x.status]}</span></button>${x.steps.length?`<div class="how"><button class="fixcp" data-i="${i}">Düzeltmeyi kopyala</button><h5>Nasıl düzeltilir</h5><ol>${x.steps.map(s=>`<li>${rich(s)}</li>`).join('')}</ol><div class="refs">${esc(x.refs)}</div></div>`:''}</div>`).join(''):'<div class="empty">Bu filtreyle eşleşen bulgu yok.</div>');
 }
 function aiPane(){
   const a=R.ai_view;
@@ -242,6 +180,13 @@ function aiPane(){
 }
 function pagesPane(){
   return `<div class="panel"><h4>${R.pages.length} sayfa tarandı</h4>${R.cancelled?'<p class="refs">Tarama sizin tarafınızdan durduruldu; sonuçlar kısmidir.</p>':R.left>0?`<p class="refs">Tarama üst sınırına ulaşıldı; ${R.left} sayfa daha taranmadı.</p>`:''}<table><thead><tr><th>Adres</th><th>Durum</th><th>ms</th><th>KB</th><th>Kelime</th><th>Sorunlar</th></tr></thead><tbody>${R.pages.map(p=>`<tr><td class="m">${esc(new URL(p.url).pathname||'/')}<br><span style="color:var(--mut)">${esc(p.title)}</span></td><td><span class="tag ${p.status>=400||!p.status?'no':'ok'}">${p.status||'yok'}</span></td><td>${p.ms}</td><td>${Math.round(p.bytes/1024)}</td><td>${p.words}</td><td>${p.issues.map(esc).join(', ')}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function sitemapPane(){
+  const n=R.sitemap.length;
+  if(!n) return `<div class="panel"><h4>Site haritası bulunamadı</h4><p>robots.txt içinde <code>Sitemap:</code> satırı ya da <code>/sitemap.xml</code> dosyası yok.</p></div>`;
+  const crawled=new Set(R.pages.map(p=>p.url));
+  return `<div class="panel"><h4>${n} adres, site haritasında listelendi</h4><p class="refs">Taranan sayfalarla eşleşmeyenler taranmamış ya da tarama derinliği onlara ulaşmamış olabilir.</p>
+  <table><thead><tr><th>Adres</th><th>Durum</th></tr></thead><tbody>${R.sitemap.map(u=>`<tr><td class="m">${esc(u)}</td><td><span class="tag ${crawled.has(u)?'ok':'wa'}">${crawled.has(u)?'Tarandı':'Taranmadı'}</span></td></tr>`).join('')}</tbody></table></div>`;
 }
 function techPane(){
   const t=R.tls;

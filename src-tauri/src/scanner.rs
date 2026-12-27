@@ -32,6 +32,8 @@ pub struct Report {
     findings: Vec<Finding>, pages: Vec<PageInfo>, ai_view: AiView, bots: Vec<(String, bool)>,
     headers: Vec<(String, String)>, cookies: Vec<CookieInfo>, tech: Vec<Tech>, trackers: Vec<String>,
     tls: Option<Tls>, dns: Vec<(String, String)>,
+    // Site haritasında (sitemap.xml) bulunan adresler
+    sitemap: Vec<String>,
     // Tarama kapsamı: kuyrukta taranmadan kalan sayfa sayısı ve kullanıcı durdurdu mu
     left: usize, cancelled: bool,
 }
@@ -203,10 +205,36 @@ fn html_checks(body: &str, base: &Url, h: &HeaderMap, o: &mut Vec<Finding>) -> H
     if let Some(s) = hv(h, "server") { tp("Sunucu", &s, ""); }
     if let Some(s) = hv(h, "x-powered-by") { tp("X-Powered-By", &s, ""); }
     if let Some(g) = d.select(&sel("meta[name=generator]")).next().and_then(|m| m.value().attr("content")) { tp("Üretici", g, ""); }
-    for (needle, name) in [("wp-content", "WordPress"), ("cdn.shopify.com", "Shopify"), ("/_next/", "Next.js"), ("/_nuxt/", "Nuxt"), ("wixstatic.com", "Wix"), ("drupal", "Drupal"), ("/media/jui/", "Joomla")] {
+    for (needle, name) in [("wp-content", "WordPress"), ("cdn.shopify.com", "Shopify"), ("/_next/", "Next.js"), ("/_nuxt/", "Nuxt"), ("wixstatic.com", "Wix"), ("drupal", "Drupal"), ("/media/jui/", "Joomla"), ("gatsby", "Gatsby"), ("astro-island", "Astro"), ("__sveltekit", "SvelteKit"), ("data-remix", "Remix"), ("squarespace", "Squarespace"), ("webflow", "Webflow")] {
         if low.contains(needle) { tp(name, "", ""); }
     }
     if h.get("cf-ray").is_some() { tp("Cloudflare", "", ""); }
+
+    // --- Sunucu/backend dili (başlıklar, çerezler ve dosya uzantılarından)
+    let cookie_names: String = h.get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()).collect::<Vec<_>>().join(";").to_lowercase();
+    let xpb = hv(h, "x-powered-by").unwrap_or_default().to_lowercase();
+    let mut langs: Vec<&str> = vec![];
+    if xpb.contains("php") || cookie_names.contains("phpsessid") || low.contains(".php") { langs.push("PHP"); }
+    if xpb.contains("asp.net") || h.get("x-aspnet-version").is_some() || cookie_names.contains("asp.net_sessionid") || low.contains(".aspx") { langs.push("ASP.NET (C#)"); }
+    if xpb.contains("express") || h.get("x-powered-by").map_or(false, |v| v.to_str().unwrap_or("").to_lowercase().contains("express")) { langs.push("Node.js (Express)"); }
+    if cookie_names.contains("jsessionid") || low.contains(".jsp") { langs.push("Java"); }
+    if cookie_names.contains("csrftoken") && cookie_names.contains("sessionid") { langs.push("Python (Django)"); }
+    if cookie_names.contains("_rails") || h.get("server").map_or(false, |v| v.to_str().unwrap_or("").to_lowercase().contains("passenger")) { langs.push("Ruby (Rails)"); }
+    langs.sort(); langs.dedup();
+    for l in &langs { tp("Sunucu dili", l, ""); }
+
+    // --- Ön yüz (frontend) çatısı imzaları
+    let mut fe: Vec<&str> = vec![];
+    if d.select(&sel("[data-reactroot],[data-reactid],#__next")).next().is_some() || low.contains("react-dom") { fe.push("React"); }
+    if d.select(&sel("[data-v-app]")).next().is_some() || low.contains("__vue__") || low.contains("/vue@") { fe.push("Vue.js"); }
+    if d.select(&sel("[ng-version]")).next().is_some() { fe.push("Angular"); }
+    if low.contains("svelte-") { fe.push("Svelte"); }
+    if low.contains("alpinejs") || d.select(&sel("[x-data]")).next().is_some() { fe.push("Alpine.js"); }
+    if low.contains("htmx.org") || d.select(&sel("[hx-get],[hx-post]")).next().is_some() { fe.push("htmx"); }
+    if d.select(&sel("[class*=\"tailwind\"]")).next().is_some() || low.contains("tailwindcss") { fe.push("Tailwind CSS"); }
+    if low.contains("cdn.jsdelivr.net/npm/bootstrap") || low.contains("bootstrap.min.css") { fe.push("Bootstrap"); }
+    fe.sort(); fe.dedup();
+    for x in &fe { tp("Ön yüz çatısı", x, ""); }
     let mut vuln: Vec<String> = vec![];
     if let Some(v) = ver(&srcs, "jquery") { let bad = vlt(&v, "3.5.0"); if bad { vuln.push(format!("jQuery {v}")); } tp("jQuery", &v, if bad { "XSS açıkları var (CVE-2020-11022/11023); 3.5.0+ kullanın" } else { "" }); }
     if let Some(v) = ver(&srcs, "bootstrap") { let mj: u32 = v.split('.').next().and_then(|x| x.parse().ok()).unwrap_or(9); let bad = mj < 3 || (mj == 3 && vlt(&v, "3.4.1")) || (mj == 4 && vlt(&v, "4.3.1")); if bad { vuln.push(format!("Bootstrap {v}")); } tp("Bootstrap", &v, if bad { "XSS açıkları var; güncelleyin" } else { "" }); }
@@ -438,6 +466,8 @@ pub async fn run(input: String, depth: usize, active: bool, token: String, cance
     anchors_all.extend(f0.anchors.iter().cloned());
     // Site haritasındaki sayfalar da kuyruğa girer (ana sayfadan bağlantısı olmayan sayfaları yakalar)
     for a in &sm_urls { if a.host_str() == fin.host_str() && crawlable(a) && seen.len() < SEEN_MAX && seen.insert(key(a)) { q.push_back(a.clone()); } }
+    let mut sitemap: Vec<String> = sm_urls.iter().map(|u| u.to_string()).collect();
+    sitemap.sort(); sitemap.dedup(); sitemap.truncate(2000);
     let mut was_cancelled = false;
     while pages.len() < limit {
         if cancel.load(Ordering::Relaxed) { was_cancelled = true; prog("Tarama durduruldu; o ana kadarki sonuçlar raporlanıyor".into()); break; }
@@ -535,5 +565,5 @@ pub async fn run(input: String, depth: usize, active: bool, token: String, cance
     headers.sort();
     let left = q.iter().filter(|u| !star.iter().any(|r| u.path().starts_with(r.as_str()))).count();
     if left > 0 && !was_cancelled { prog(format!("{left} sayfa tarama sınırı nedeniyle taranmadı")); }
-    Ok(Report { url: fin.to_string(), status, ms, bytes: body.len(), scores: sc, total, findings: f, pages, ai_view: ho.ai, bots, headers, cookies, tech: ho.tech, trackers: ho.trackers, tls, dns, left, cancelled: was_cancelled })
+    Ok(Report { url: fin.to_string(), status, ms, bytes: body.len(), scores: sc, total, findings: f, pages, ai_view: ho.ai, bots, headers, cookies, tech: ho.tech, trackers: ho.trackers, tls, dns, sitemap, left, cancelled: was_cancelled })
 }
