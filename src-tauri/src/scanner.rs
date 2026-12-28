@@ -60,7 +60,7 @@ const THIRD: [(&str, &str); 6] = [("fonts.googleapis.com", "Google Fonts"), ("yo
     ("cdn.jsdelivr.net", "jsDelivr CDN"), ("unpkg.com", "unpkg CDN"), ("cdnjs.cloudflare.com", "cdnjs CDN")];
 const CMPS: [&str; 12] = ["cookiebot", "onetrust", "iubenda", "cookieyes", "klaro", "complianz", "cookie-law-info", "osano", "usercentrics", "borlabs", "cookieconsent", "çerez tercih"];
 
-fn robots_groups(t: &str) -> (Vec<&'static str>, Vec<String>) {
+pub(crate) fn robots_groups(t: &str) -> (Vec<&'static str>, Vec<String>) {
     let (mut agents, mut last_rule, mut blocked, mut star): (Vec<String>, bool, Vec<&'static str>, Vec<String>) = (vec![], false, vec![], vec![]);
     for l in t.lines() {
         let l = l.split('#').next().unwrap_or("").trim().to_lowercase();

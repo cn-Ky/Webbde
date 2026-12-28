@@ -95,7 +95,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     <h2 id="rh"></h2><small id="rm"></small>
     <div class="grade"><div class="seal" id="seal"></div><div><b id="rt"></b><span>genel uyum puanı</span></div></div>
     <div id="gs"></div>
-    <div class="act"><button id="copy">Markdown kopyala</button><button id="cjson">JSON kopyala</button></div><div class="act"><button id="again">Yeni tarama</button></div>
+    <div class="act"><button id="copy">Markdown kopyala</button><button id="cjson">JSON kopyala</button></div>
+    <div class="act"><button id="mirror" type="button">Siteyi kopyala</button><button id="dlmirror" type="button" hidden>İndir</button></div>
+    <p class="note" id="mirrorStat" style="margin-top:4px"></p>
+    <div class="act"><button id="again">Yeni tarama</button></div>
   </aside>
   <main>
     <div class="sum" id="sum"></div><div class="prio" id="prio"></div>
@@ -135,6 +138,27 @@ $('#form').onsubmit=async e=>{
 };
 $('#stop').onclick=async e=>{e.target.textContent='Durduruluyor…';try{await window.__TAURI__.core.invoke('cancel_scan')}catch(_){}};
 $('#again').onclick=()=>{show('home');$('#u').select()};
+let mirrorPath=null;
+window.__TAURI__.event.listen('mirror_progress',ev=>{$('#mirrorStat').textContent=ev.payload});
+$('#mirror').onclick=async()=>{
+  if(!R)return;
+  $('#mirror').disabled=true;$('#mirror').textContent='Kopyalanıyor…';$('#mirrorStat').textContent='';$('#dlmirror').hidden=true;mirrorPath=null;
+  const sel=document.querySelector('input[name=d]:checked');const depth=sel?+sel.value:10;
+  try{
+    const res=await window.__TAURI__.core.invoke('mirror_site',{url:R.url,depth});
+    mirrorPath=res.path;
+    $('#mirrorStat').textContent=`${res.pages} sayfa, ${res.assets} varlık, ${(res.bytes/1048576).toFixed(1)} MB hazır.`;
+    $('#dlmirror').hidden=false;
+  }catch(x){$('#mirrorStat').textContent='Kopyalama başarısız: '+x}
+  finally{$('#mirror').disabled=false;$('#mirror').textContent='Siteyi kopyala'}
+};
+$('#dlmirror').onclick=async()=>{
+  if(!mirrorPath)return;
+  $('#dlmirror').disabled=true;
+  try{const dest=await window.__TAURI__.core.invoke('save_mirror',{zip_path:mirrorPath});$('#mirrorStat').textContent='Kaydedildi: '+dest;$('#dlmirror').hidden=true;mirrorPath=null}
+  catch(x){$('#mirrorStat').textContent='İndirme iptal edildi: '+x}
+  finally{$('#dlmirror').disabled=false}
+};
 function render(){
   $('#rh').textContent=new URL(R.url).host;
   $('#rm').textContent=`HTTP ${R.status}, ${R.ms} ms, ${R.pages.length} sayfa, ${R.findings.length} kontrol`;

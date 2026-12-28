@@ -1,6 +1,6 @@
 [package]
 name = "webbde"
-version = "0.3.5"
+version = "0.3.6"
 edition = "2021"
 
 [build-dependencies]
@@ -16,3 +16,5 @@ tokio = { version = "1", features = ["time"] }
 x509-parser = "0.16"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+tauri-plugin-dialog = "2"
+zip = "0.6"
